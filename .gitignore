@@ -1,0 +1,12 @@
+node_modules/
+.output/
+.wxt/
+dist/
+coverage/
+*.zip
+.env
+.env.*
+.DS_Store
+Thumbs.db
+bootstrap.sh
+step*.sh
