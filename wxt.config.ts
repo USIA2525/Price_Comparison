@@ -8,9 +8,9 @@ export default defineConfig({
   }),
   manifest: {
     name: 'Price Compare Passive - 横断価格チェック',
-    version: '1.3.0',
+    version: '1.3.1',
     description:
-      'メルカリ・ヤフオク・Yahoo!フリマ・Amazon・楽天市場・Yahoo!ショッピング・駿河屋・らしんばんの閲覧中検索結果を端末内のみで横断集計するローカル完結ツール。',
+      '閲覧中のフリマ・オークション・通販サイトの検索結果をブラウザ端末内のみで横断集計し、相場や最安を比較するローカル完結ツール。',
     permissions: ['sidePanel', 'storage'],
     host_permissions: [
       'https://jp.mercari.com/*',
