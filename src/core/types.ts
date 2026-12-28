@@ -6,7 +6,11 @@ export type SiteKey =
   | 'rakuten'
   | 'yahoo_shopping'
   | 'surugaya'
-  | 'lashinbang';
+  | 'lashinbang'
+  | 'janpara'
+  | 'pc_koubou'
+  | 'dospara'
+  | 'melonbooks';
 
 export type SearchMode = 'active' | 'sold';
 export type ConditionFilter = 'all' | 'new' | 'used';
@@ -51,6 +55,7 @@ export interface SearchQuery {
   excludePcBundle: boolean;
   isPinned: boolean;
   targetPriceJpy?: number | null;
+  includeR18?: boolean;
   createdAt: number;
   lastRunAt: number;
 }
@@ -189,6 +194,10 @@ export const SITE_LABELS: Record<SiteKey, string> = {
   yahoo_shopping: 'Yahoo!ショッピング',
   surugaya: '駿河屋',
   lashinbang: 'らしんばん',
+  janpara: 'じゃんぱら',
+  pc_koubou: 'パソコン工房',
+  dospara: 'ドスパラ',
+  melonbooks: 'メロンブックス',
 };
 
 export const DEFAULT_EXCLUDE_KEYWORDS = [

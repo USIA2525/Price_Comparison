@@ -17,6 +17,7 @@ export const surugayaAdapter: SiteAdapter = {
     const params = new URLSearchParams();
     params.set('category', '');
     params.set('search_word', query.keyword.trim());
+    params.set('adult_s', query.includeR18 ? '3' : '1');
     if (query.conditionFilter === 'new') {
       params.set('sale_classified', '1');
     } else if (query.conditionFilter === 'used') {

@@ -48,6 +48,10 @@ const ALL_SITES: SiteKey[] = [
   'yahoo_shopping',
   'surugaya',
   'lashinbang',
+  'janpara',
+  'pc_koubou',
+  'dospara',
+  'melonbooks',
 ];
 
 const DYNAMIC_FILTER_FLAGS: ItemFlag[] = [
@@ -155,6 +159,7 @@ export default function App() {
   const [freeShippingOnly, setFreeShippingOnly] = useState(false);
   const [strictModelMatch, setStrictModelMatch] = useState(true);
   const [excludePcBundle, setExcludePcBundle] = useState(true);
+  const [includeR18, setIncludeR18] = useState(false);
   const [selectedSites, setSelectedSites] = useState<SiteKey[]>(ALL_SITES);
   const [activePresetId, setActivePresetId] = useState<string>('all');
   const [modeSelect, setModeSelect] = useState<ModeSelection>('active');
@@ -319,6 +324,7 @@ export default function App() {
     setFreeShippingOnly(q.freeShippingOnly);
     setStrictModelMatch(q.strictModelMatch);
     setExcludePcBundle(q.excludePcBundle);
+    setIncludeR18(Boolean(q.includeR18));
     setSiteFilter('all');
     setHistRange(null);
     setMainTab('search');
@@ -350,7 +356,7 @@ export default function App() {
     const trimmed = keyword.trim();
     if (!trimmed || selectedSites.length === 0) return;
 
-    const queryId = `q:${trimmed.toLowerCase()}:${conditionFilter}`;
+    const queryId = `q:${trimmed.toLowerCase()}:${conditionFilter}${includeR18 ? ':r18' : ''}`;
     const existing = await db.search_queries.get(queryId);
     const query: SearchQuery = {
       id: queryId,
@@ -358,6 +364,7 @@ export default function App() {
       priceMin: parseOptionalNumber(priceMin),
       priceMax: parseOptionalNumber(priceMax),
       targetPriceJpy: parseOptionalNumber(targetPrice),
+      includeR18,
       conditionFilter,
       freeShippingOnly,
       excludeKeywords: parseExcludeInput(excludeInput),
@@ -599,9 +606,9 @@ export default function App() {
       <header className="border-b border-slate-800 pb-2 flex items-center justify-between gap-2">
         <div>
           <h1 className="text-sm font-semibold text-slate-100">
-            横断価格チェック <span className="text-[10px] font-normal text-sky-400">v1.4</span>
+            横断価格チェック <span className="text-[10px] font-normal text-sky-400">v1.5</span>
           </h1>
-          <p className="text-[11px] text-slate-400">端末内のみで8サイトの相場・実質価格を比較します。</p>
+          <p className="text-[11px] text-slate-400">端末内のみで12サイトの相場・実質価格を比較します。</p>
         </div>
         <div className="flex items-center gap-1 shrink-0 flex-wrap justify-end">
           {visibleItems.length > 0 && (
@@ -820,6 +827,10 @@ export default function App() {
                 <input type="checkbox" checked={freeShippingOnly} onChange={(e) => setFreeShippingOnly(e.target.checked)} />
                 送料込み優先
               </label>
+              <label className="flex items-center gap-1 cursor-pointer text-pink-300">
+                <input type="checkbox" checked={includeR18} onChange={(e) => setIncludeR18(e.target.checked)} />
+                R18作品を含める
+              </label>
             </div>
 
             <div className="flex flex-wrap gap-1">
@@ -998,26 +1009,28 @@ export default function App() {
                   </button>
                 )}
               </div>
-              <div className="grid grid-cols-6 gap-1 items-end h-14 pt-1">
+              <div className="grid grid-cols-6 gap-1 pt-1">
                 {histogramBins.map((bin, idx) => {
                   const active = histRange?.min === bin.min && histRange?.max === bin.max;
-                  const pct = Math.max(8, Math.round((bin.count / maxHistCount) * 100));
+                  const pct = Math.max(10, Math.round((bin.count / maxHistCount) * 100));
                   return (
                     <button
                       key={idx}
                       type="button"
                       onClick={() => setHistRange(active ? null : { min: bin.min, max: bin.max })}
                       title={`${formatYen(bin.min)}〜${formatYen(bin.max)}: ${bin.count}件`}
-                      className="flex flex-col items-center justify-end h-full gap-0.5 cursor-pointer group"
+                      className="flex flex-col items-center gap-1 cursor-pointer group"
                     >
-                      <span className="text-[9px] text-slate-400">{bin.count}</span>
-                      <div
-                        className={`w-full rounded-t transition-colors ${
-                          active ? 'bg-emerald-500' : 'bg-sky-600/80 group-hover:bg-sky-400'
-                        }`}
-                        style={{ height: `${pct}%` }}
-                      />
-                      <span className="text-[8px] text-slate-500 truncate w-full text-center">
+                      <span className="text-[9px] text-slate-400 leading-none">{bin.count}</span>
+                      <div className="w-full h-11 flex items-end">
+                        <div
+                          className={`w-full rounded-t transition-colors ${
+                            active ? 'bg-emerald-500' : 'bg-sky-600/80 group-hover:bg-sky-400'
+                          }`}
+                          style={{ height: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="text-[9px] text-slate-400 leading-none truncate w-full text-center">
                         {Math.round(bin.min / 1000)}k
                       </span>
                     </button>

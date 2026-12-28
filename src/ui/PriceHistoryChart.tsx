@@ -21,6 +21,10 @@ const SITE_COLORS: Record<SiteKey, string> = {
   yahoo_shopping: '#a855f7',
   surugaya: '#06b6d4',
   lashinbang: '#f97316',
+  janpara: '#eab308',
+  pc_koubou: '#22c55e',
+  dospara: '#0ea5e9',
+  melonbooks: '#84cc16',
 };
 
 const SITES: SiteKey[] = [
@@ -32,6 +36,10 @@ const SITES: SiteKey[] = [
   'yahoo_shopping',
   'surugaya',
   'lashinbang',
+  'janpara',
+  'pc_koubou',
+  'dospara',
+  'melonbooks',
 ];
 
 function formatYenShort(val: number | null): string {

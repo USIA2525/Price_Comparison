@@ -8,7 +8,7 @@ export default defineConfig({
   }),
   manifest: {
     name: 'Price Compare Passive - 横断価格チェック',
-    version: '1.4.0',
+    version: '1.5.0',
     description:
       '閲覧中のフリマ・オークション・通販サイトの検索結果をブラウザ端末内のみで横断集計し、相場や最安を比較するローカル完結ツール。',
     permissions: ['sidePanel', 'storage', 'contextMenus'],
@@ -21,6 +21,10 @@ export default defineConfig({
       'https://shopping.yahoo.co.jp/*',
       'https://www.suruga-ya.jp/*',
       'https://shop.lashinbang.com/*',
+      'https://www.janpara.co.jp/*',
+      'https://www.pc-koubou.jp/*',
+      'https://www.dospara.co.jp/*',
+      'https://www.melonbooks.co.jp/*',
     ],
     optional_host_permissions: [
       'http://localhost/*',

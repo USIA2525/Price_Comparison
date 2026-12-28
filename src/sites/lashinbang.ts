@@ -26,6 +26,7 @@ export const lashinbangAdapter: SiteAdapter = {
     const params = new URLSearchParams();
     params.set('keyword', query.keyword.trim());
     params.set('stock', '1');
+    if (query.includeR18) params.set('adult', '1');
     if (query.priceMin !== null) params.set('pmin', String(query.priceMin));
     if (query.priceMax !== null) params.set('pmax', String(query.priceMax));
     return `https://shop.lashinbang.com/products/list?${params.toString()}`;
