@@ -131,9 +131,7 @@ async function handleSearchStart(
 
       const current = await db.search_sessions.get(sessionId);
       if (!current) return;
-      current.siteStatuses[task.key] = 'opening';
-      await db.search_sessions.put(current);
-      notifySessionUpdated(sessionId);
+      await updateSessionSiteStatus(sessionId, task.key, 'opening', true);
 
       const tab = await browser.tabs.create({
         url: task.url,
@@ -151,18 +149,40 @@ async function handleSearchStart(
         });
       }
 
-      const updated = await db.search_sessions.get(sessionId);
-      if (updated) {
-        updated.siteStatuses[task.key] = 'parsing';
-        await db.search_sessions.put(updated);
-        notifySessionUpdated(sessionId);
-      }
+      await updateSessionSiteStatus(sessionId, task.key, 'parsing', true);
     }
   })().catch(() => {
     // Non-fatal tab opening failure.
   });
 
   return { sessionId };
+}
+
+const TERMINAL_SITE_STATUSES = new Set<SiteStatus>(['ready', 'empty', 'blocked', 'parse_failed']);
+
+async function updateSessionSiteStatus(
+  sessionId: string,
+  statusKey: string,
+  nextStatus: SiteStatus,
+  onlyIfNotTerminal = false,
+): Promise<boolean> {
+  let changed = false;
+  await db.transaction('rw', db.search_sessions, async () => {
+    const fresh = await db.search_sessions.get(sessionId);
+    if (!fresh) return;
+    const prev = fresh.siteStatuses[statusKey];
+    if (onlyIfNotTerminal && prev && TERMINAL_SITE_STATUSES.has(prev)) {
+      return;
+    }
+    if (prev === nextStatus) return;
+    fresh.siteStatuses[statusKey] = nextStatus;
+    await db.search_sessions.put(fresh);
+    changed = true;
+  });
+  if (changed) {
+    notifySessionUpdated(sessionId);
+  }
+  return changed;
 }
 
 async function handlePageParsed(
@@ -194,24 +214,18 @@ async function handlePageParsed(
 
   const statusKey = `${msg.site}:${sessionEntry.mode}`;
   if (msg.pageStatus === 'blocked') {
-    session.siteStatuses[statusKey] = 'blocked';
-    await db.search_sessions.put(session);
-    notifySessionUpdated(session.sessionId);
+    await updateSessionSiteStatus(session.sessionId, statusKey, 'blocked');
     return;
   }
 
   if (msg.pageStatus === 'empty') {
-    session.siteStatuses[statusKey] = 'empty';
-    await db.search_sessions.put(session);
-    notifySessionUpdated(session.sessionId);
+    await updateSessionSiteStatus(session.sessionId, statusKey, 'empty');
     return;
   }
 
   const { items, detectedTotalCount } = msg.parseResult;
   if ((detectedTotalCount ?? 0) > 0 && items.length === 0) {
-    session.siteStatuses[statusKey] = 'parse_failed';
-    await db.search_sessions.put(session);
-    notifySessionUpdated(session.sessionId);
+    await updateSessionSiteStatus(session.sessionId, statusKey, 'parse_failed');
     return;
   }
 
@@ -246,9 +260,7 @@ async function handlePageParsed(
   };
   await db.price_snapshots.put(snapshot);
 
-  session.siteStatuses[statusKey] = 'ready';
-  await db.search_sessions.put(session);
-  notifySessionUpdated(session.sessionId);
+  await updateSessionSiteStatus(session.sessionId, statusKey, 'ready');
 
   if (senderTabId !== undefined && tabMap[String(senderTabId)]) {
     const prefs = await getUserPreferences();

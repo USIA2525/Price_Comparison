@@ -12,10 +12,17 @@ export const janparaAdapter: SiteAdapter = {
   parserVersion: '2026-12-28.1',
 
   matchesUrl(url: URL) {
-    if (url.hostname !== 'www.janpara.co.jp' || !url.pathname.startsWith('/sale/search/result')) {
+    if (url.hostname !== 'www.janpara.co.jp') {
       return { matched: false, mode: null };
     }
-    return { matched: true, mode: 'active' };
+    if (
+      url.pathname.startsWith('/sale/search/result') ||
+      url.pathname.includes('error') ||
+      url.pathname.includes('maintenance')
+    ) {
+      return { matched: true, mode: 'active' };
+    }
+    return { matched: false, mode: null };
   },
 
   buildSearchUrl(query: SearchQuery, mode: SearchMode): string | null {
@@ -30,7 +37,10 @@ export const janparaAdapter: SiteAdapter = {
   detectPageStatus(doc: Document) {
     if (detectCommonBlockedPage(doc)) return 'blocked';
     const text = doc.body?.textContent ?? '';
-    if (text.includes('メンテナンス') && !doc.querySelector('a[href*="/sale/search/detail/"]')) {
+    if (
+      (text.includes('メンテナンス') || text.includes('システムエラー') || text.includes('ただいま')) &&
+      !doc.querySelector('a[href*="/sale/search/detail/"]')
+    ) {
       return 'blocked';
     }
     if (doc.querySelectorAll('a[href*="/sale/search/detail/"]').length > 0) return 'ready';
