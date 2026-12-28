@@ -1,3 +1,4 @@
+import { cleanProductKeyword } from '../src/core/deals';
 import { applyCrossSiteDeduplication, normalizeRawItem } from '../src/core/normalize';
 import { computeSiteStats } from '../src/core/stats';
 import type { ExtensionMessage, PriceSnapshot, SearchMode, SearchQuery, SearchSessionRecord, SiteKey, SiteRunStatus } from '../src/core/types';
@@ -6,6 +7,7 @@ import { db, purgeOldSessionItems } from '../src/storage/db';
 import {
   clearSiteBlocked,
   getBlockedSitesToday,
+  getUserPreferences,
   markSiteBlockedToday,
 } from '../src/storage/settings';
 
@@ -19,6 +21,8 @@ interface TabSessionEntry {
 
 const SESSION_MAP_KEY = 'tab_session_map';
 const LAST_OPEN_KEY = 'last_site_open_at';
+const CONTEXT_MENU_ID = 'pce-search-selection';
+const PENDING_SEARCH_KEY = 'pending_context_search';
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -245,11 +249,82 @@ async function handlePageParsed(
   session.siteStatuses[statusKey] = 'ready';
   await db.search_sessions.put(session);
   notifySessionUpdated(session.sessionId);
+
+  if (senderTabId !== undefined && tabMap[String(senderTabId)]) {
+    const prefs = await getUserPreferences();
+    if (prefs.autoCloseSearchTabs) {
+      browser.tabs.remove(senderTabId).catch(() => {});
+    }
+  }
+}
+
+async function closeSearchTabs(sessionId?: string): Promise<number> {
+  const map = await getTabSessionMap();
+  const targetIds: number[] = [];
+  const nextMap: Record<string, TabSessionEntry> = {};
+  for (const [k, entry] of Object.entries(map)) {
+    if (!sessionId || entry.sessionId === sessionId) {
+      const id = Number(k);
+      if (Number.isFinite(id)) targetIds.push(id);
+    } else {
+      nextMap[k] = entry;
+    }
+  }
+  await browser.storage.session.set({ [SESSION_MAP_KEY]: nextMap });
+  if (targetIds.length > 0) {
+    await browser.tabs.remove(targetIds).catch(() => {});
+  }
+  return targetIds.length;
+}
+
+async function getActiveTabInfo(): Promise<{ title: string; cleanedKeyword: string; url: string }> {
+  const tabs = await browser.tabs.query({ active: true, currentWindow: true });
+  const tab = tabs[0];
+  const title = tab?.title ?? '';
+  const url = tab?.url ?? '';
+  return {
+    title,
+    cleanedKeyword: cleanProductKeyword(title),
+    url,
+  };
 }
 
 export default defineBackground(() => {
   const chromeGlobal = (globalThis as { chrome?: { sidePanel?: { setPanelBehavior?: (opts: { openPanelOnActionClick: boolean }) => Promise<void> } } }).chrome;
   chromeGlobal?.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
+
+  interface MinimalContextMenus {
+    removeAll: (cb?: () => void) => void;
+    create: (opts: { id: string; title: string; contexts: string[] }) => void;
+    onClicked: {
+      addListener: (cb: (info: { menuItemId?: string | number; selectionText?: string }, tab?: { windowId?: number }) => void) => void;
+    };
+  }
+  const ctxMenus = (globalThis as { chrome?: { contextMenus?: MinimalContextMenus } }).chrome?.contextMenus;
+  if (ctxMenus) {
+    browser.runtime.onInstalled.addListener(() => {
+      ctxMenus.removeAll(() => {
+        ctxMenus.create({
+          id: CONTEXT_MENU_ID,
+          title: '横断価格チェックで「%s」を検索',
+          contexts: ['selection'],
+        });
+      });
+    });
+    ctxMenus.onClicked.addListener((info, tab) => {
+      if (info.menuItemId !== CONTEXT_MENU_ID) return;
+      const raw = (info.selectionText ?? '').trim();
+      if (!raw) return;
+      const cleaned = cleanProductKeyword(raw) || raw;
+      browser.storage.session.set({ [PENDING_SEARCH_KEY]: { keyword: cleaned, ts: Date.now() } }).catch(() => {});
+      const sp = (globalThis as { chrome?: { sidePanel?: { open?: (opts: { windowId?: number }) => Promise<void> } } }).chrome?.sidePanel;
+      if (sp?.open && tab?.windowId !== undefined) {
+        sp.open({ windowId: tab.windowId }).catch(() => {});
+      }
+      const msg: ExtensionMessage = { type: 'CONTEXT_SEARCH', keyword: cleaned };
+      browser.runtime.sendMessage(msg).catch(() => {});
+    });
+  }
 
   browser.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendResponse) => {
     if (message.type === 'SEARCH_START') {
@@ -270,6 +345,18 @@ export default defineBackground(() => {
     if (message.type === 'SITE_BLOCKED_RESET') {
       clearSiteBlocked(message.site).catch(() => {});
       return false;
+    }
+    if (message.type === 'CLOSE_SEARCH_TABS') {
+      closeSearchTabs(message.sessionId)
+        .then((closed) => sendResponse({ closed }))
+        .catch((err) => sendResponse({ error: String(err) }));
+      return true;
+    }
+    if (message.type === 'GET_ACTIVE_TAB_INFO') {
+      getActiveTabInfo()
+        .then((info) => sendResponse(info))
+        .catch((err) => sendResponse({ error: String(err) }));
+      return true;
     }
     return false;
   });

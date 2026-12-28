@@ -50,6 +50,7 @@ export interface SearchQuery {
   strictModelMatch: boolean;
   excludePcBundle: boolean;
   isPinned: boolean;
+  targetPriceJpy?: number | null;
   createdAt: number;
   lastRunAt: number;
 }
@@ -148,7 +149,36 @@ export type ExtensionMessage =
   | {
       type: 'SITE_BLOCKED_RESET';
       site: SiteKey;
+    }
+  | {
+      type: 'CLOSE_SEARCH_TABS';
+      sessionId?: string;
+    }
+  | {
+      type: 'CONTEXT_SEARCH';
+      keyword: string;
+    }
+  | {
+      type: 'GET_ACTIVE_TAB_INFO';
     };
+
+export type PointRates = Partial<Record<SiteKey, number>>;
+
+export interface UserPreferences {
+  pointRates: PointRates;
+  useEffectivePrice: boolean;
+  autoCloseSearchTabs: boolean;
+  resaleFeePct: number;
+  resaleShippingJpy: number;
+}
+
+export interface BasketItem {
+  id: string;
+  queryId: string;
+  keyword: string;
+  quantity: number;
+  addedAt: number;
+}
 
 export const SITE_LABELS: Record<SiteKey, string> = {
   mercari: 'メルカリ',

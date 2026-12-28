@@ -9,6 +9,7 @@ import {
 interface Props {
   snapshots: PriceSnapshot[];
   modeFilter: SearchMode;
+  targetPriceJpy?: number | null;
 }
 
 const SITE_COLORS: Record<SiteKey, string> = {
@@ -38,7 +39,7 @@ function formatYenShort(val: number | null): string {
   return `${val.toLocaleString('ja-JP')}円`;
 }
 
-export function PriceHistoryChart({ snapshots, modeFilter }: Props) {
+export function PriceHistoryChart({ snapshots, modeFilter, targetPriceJpy }: Props) {
   const { activeLatest, soldLatest } = useMemo(() => {
     const activeMap = new Map<SiteKey, PriceSnapshot>();
     const soldMap = new Map<SiteKey, PriceSnapshot>();
@@ -73,11 +74,12 @@ export function PriceHistoryChart({ snapshots, modeFilter }: Props) {
     const allVals = scoped
       .map((s) => s.medianTotalJpy)
       .filter((v): v is number => v !== null);
-    const minVal = allVals.length > 0 ? Math.min(...allVals) : 0;
-    const maxVal = allVals.length > 0 ? Math.max(...allVals) : 100000;
+    const valsWithTarget = targetPriceJpy && targetPriceJpy > 0 ? [...allVals, targetPriceJpy] : allVals;
+    const minVal = valsWithTarget.length > 0 ? Math.min(...valsWithTarget) : 0;
+    const maxVal = valsWithTarget.length > 0 ? Math.max(...valsWithTarget) : 100000;
 
     return { days, bySite, minVal, maxVal };
-  }, [snapshots, modeFilter]);
+  }, [snapshots, modeFilter, targetPriceJpy]);
 
   const width = 320;
   const height = 130;
@@ -212,6 +214,29 @@ export function PriceHistoryChart({ snapshots, modeFilter }: Props) {
                 </text>
               );
             })}
+
+            {targetPriceJpy && targetPriceJpy > 0 && (
+              <g>
+                <line
+                  x1={padL}
+                  x2={width - padR}
+                  y1={yPos(targetPriceJpy)}
+                  y2={yPos(targetPriceJpy)}
+                  stroke="#10b981"
+                  strokeWidth="1.2"
+                  strokeDasharray="4 3"
+                />
+                <text
+                  x={width - padR - 2}
+                  y={Math.max(padT + 8, yPos(targetPriceJpy) - 3)}
+                  textAnchor="end"
+                  fill="#34d399"
+                  fontSize="8"
+                >
+                  目標 {Math.round(targetPriceJpy / 1000)}k
+                </text>
+              </g>
+            )}
 
             {Array.from(seriesData.bySite.entries()).map(([site, pts]) => {
               const color = SITE_COLORS[site];
